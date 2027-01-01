@@ -79,7 +79,23 @@ public class IntraVpnService extends VpnService implements NetworkListener,
   private NetworkManager networkManager;
 
   // The state of the device's network access, recording the latest update from networkManager.
-  private boolean networkConnected = false;
+  private volatile boolean networkConnected = false;
+  private int failures;
+  private long nextRefresh;
+
+  // Use real DNS outcomes, without extra requests or switching providers.
+  private synchronized void trackFailures(Transaction.Status status) {
+    if (status == Transaction.Status.COMPLETE || !networkConnected) {
+      failures = 0;
+    } else if (status != Transaction.Status.CANCELED && ++failures >= 3) {
+      failures = 0;
+      long now = SystemClock.elapsedRealtime();
+      if (now >= nextRefresh) {
+        nextRefresh = now + 60000L;
+        spawnServerUpdate();
+      }
+    }
+  }
 
   // The VPN adapter runs within this service and is responsible for establishing the VPN and
   // passing packets to the network.  vpnAdapter is only null before startup and after shutdown,
@@ -180,7 +196,7 @@ public class IntraVpnService extends VpnService implements NetworkListener,
         builder = builder.setPriority(Notification.PRIORITY_MIN);
       }
 
-      builder.setSmallIcon(R.drawable.ic_status_bar)
+      builder.setOngoing(true).setOnlyAlertOnce(true).setSmallIcon(R.drawable.ic_status_bar)
           .setContentTitle(getResources().getText(R.string.notification_title))
           .setContentText(getResources().getText(R.string.notification_content))
           .setContentIntent(mainActivityIntent);
@@ -434,6 +450,7 @@ public class IntraVpnService extends VpnService implements NetworkListener,
     // If the transaction failed, then the connection is not working.
     // If the transaction was canceled, then we don't have any new information about the status
     // of the connection, so we don't send an update.
+    trackFailures(transaction.status);
     if (transaction.status == Transaction.Status.COMPLETE) {
       vpnController.onConnectionStateChanged(this, State.WORKING);
     } else if (transaction.status != Transaction.Status.CANCELED) {

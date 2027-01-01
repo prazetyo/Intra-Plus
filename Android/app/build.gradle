@@ -87,6 +87,7 @@ android {
             }
         }
         debug {
+            applicationIdSuffix ".plus"
             pseudoLocalesEnabled true
             resValue("bool", "FIREBASE_ENABLED", "false")
             // Split build across multiple dex files.  This is necessary mostly because Guava adds
@@ -150,6 +151,10 @@ dependencies {
 // For Firebase Analytics
 apply plugin: 'com.google.firebase.firebase-perf'
 apply plugin: 'com.google.gms.google-services'
+// The independent debug package has no upstream Firebase client.
+tasks.matching { it.name == 'processDebugGoogleServices' }.configureEach {
+    enabled = false
+}
 
 // Go backend build tasks
 tasks.register('compileGoBackend', Exec) {

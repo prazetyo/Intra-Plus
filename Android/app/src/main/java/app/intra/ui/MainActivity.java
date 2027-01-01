@@ -159,6 +159,15 @@ public class MainActivity extends AppCompatActivity
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+      if (!prefs.getBoolean("notificationPrompted", false)) {
+        prefs.edit().putBoolean("notificationPrompted", true).apply();
+        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 732);
+      }
+    }
 
     // Sync old settings into new preferences if necessary.
     PersistentState.syncLegacyState(this);

@@ -53,6 +53,28 @@ jobs:
           PY
       - working-directory: Android
         run: bash gradlew assembleDebug testDebugUnitTest --stacktrace
+      - name: Enable KVM
+        run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install Android/app/build/outputs/apk/debug/*.apk
+            adb logcat -c
+            adb shell am start -W -n app.intra.plus/app.intra.ui.MainActivity
+            sleep 8
+            adb logcat -d -b crash
+            adb shell pidof app.intra.plus
+            adb shell pm grant app.intra.plus android.permission.POST_NOTIFICATIONS
+            adb shell am force-stop app.intra.plus
+            adb shell am start -W -n app.intra.plus/app.intra.ui.MainActivity
+            sleep 6
+            adb logcat -d -b crash
+            adb shell pidof app.intra.plus
+            adb shell dumpsys activity activities | grep -iE 'ResumedActivity.*app.intra.plus'
       - uses: actions/upload-artifact@v6
         with:
           name: Intra-Plus-debug

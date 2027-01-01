@@ -68,13 +68,18 @@ jobs:
             sleep 8
             adb logcat -d -b crash
             adb shell pidof app.intra.plus
+            adb shell input keyevent KEYCODE_BACK
+            sleep 2
             adb shell pm grant app.intra.plus android.permission.POST_NOTIFICATIONS
+            adb shell input keyevent KEYCODE_HOME
+            sleep 2
             adb shell am force-stop app.intra.plus
+            sleep 3
             adb shell am start -W -n app.intra.plus/app.intra.ui.MainActivity
             sleep 6
             adb logcat -d -b crash
             adb shell pidof app.intra.plus
-            adb shell dumpsys activity activities | grep -iE 'ResumedActivity.*app.intra.plus'
+            adb shell dumpsys activity activities | grep -iE '(ResumedActivity|topResumedActivity|mCurrentFocus|Resumed:).*app.intra.plus'
       - uses: actions/upload-artifact@v6
         with:
           name: Intra-Plus-debug

@@ -24,6 +24,33 @@ jobs:
         with:
           packages: platform-tools
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+      - name: Verify missing metadata against Maven Central and Google mirror
+        run: |
+          python3 - <<'PY'
+          import hashlib, urllib.request, xml.etree.ElementTree as ET
+          path = 'Android/gradle/verification-metadata.xml'
+          tree = ET.parse(path)
+          ns = tree.getroot().tag.split('}')[0][1:]
+          ET.register_namespace('', ns)
+          tag = lambda name: '{'+ns+'}'+name
+          components = tree.find(tag('components'))
+          for group, name, version, ext in [
+              ('com.google.guava','guava-parent','33.4.0-jre','pom'),
+              ('org.junit','junit-bom','5.10.2','module'),
+              ('org.junit','junit-bom','5.11.0-M2','module')]:
+              file = f'{name}-{version}.{ext}'
+              key = '/'.join([group.replace('.','/'),name,version,file])
+              hashes = [hashlib.sha256(urllib.request.urlopen(base+key,timeout=30).read()).hexdigest()
+                        for base in ['https://repo.maven.apache.org/maven2/','https://maven-central.storage-download.googleapis.com/maven2/']]
+              if hashes[0] != hashes[1]: raise ValueError(file)
+              print(file, hashes[0])
+              attrs = dict(group=group,name=name,version=version)
+              c = next((e for e in components if e.attrib == attrs),None)
+              if c is None: c = ET.SubElement(components,tag('component'),attrs)
+              if not any(e.get('name') == file for e in c):
+                  ET.SubElement(ET.SubElement(c,tag('artifact'),name=file),tag('sha256'),value=hashes[0])
+          tree.write(path,encoding='utf-8',xml_declaration=True)
+          PY
       - working-directory: Android
         run: bash gradlew assembleDebug testDebugUnitTest --stacktrace
       - uses: actions/upload-artifact@v6
